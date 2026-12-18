@@ -1,0 +1,71 @@
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: dev
+        type: choice
+        options: [dev, qa, staging]
+      suite:
+        description: 'Test suite to run'
+        required: true
+        default: component
+        type: choice
+        options: [component, smoke, regression, contract, all]
+
+env:
+  ENV: ${{ github.event.inputs.environment || 'dev' }}
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Run tests (${{ github.event.inputs.suite || 'component' }})
+        env:
+          OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+          OAUTH_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+          TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          SUITE="${{ github.event.inputs.suite || 'component' }}"
+          if [ "$SUITE" = "all" ]; then
+            pytest -n auto --reruns 1 --reruns-delay 2 \
+              --html=report.html --self-contained-html \
+              --junitxml=junit.xml --alluredir=allure-results
+          else
+            pytest -m "$SUITE" -n auto --reruns 1 --reruns-delay 2 \
+              --html=report.html --self-contained-html \
+              --junitxml=junit.xml --alluredir=allure-results
+          fi
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-reports
+          path: |
+            report.html
+            junit.xml
+            allure-results/
+            logs/
+          retention-days: 14

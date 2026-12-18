@@ -1,0 +1,12 @@
+{
+  "users": [
+    {"name": "Alice Johnson", "email": "alice.johnson@example.com", "role": "customer"},
+    {"name": "Bob Martinez", "email": "bob.martinez@example.com", "role": "admin"},
+    {"name": "Chen Wei", "email": "chen.wei@example.com", "role": "support"}
+  ],
+  "invalid_users": [
+    {"name": "", "email": "missing.name@example.com", "role": "customer", "expected_status": 422},
+    {"name": "No Email", "email": "not-an-email", "role": "customer", "expected_status": 422},
+    {"name": "Bad Role", "email": "bad.role@example.com", "role": "superuser", "expected_status": 422}
+  ]
+}
